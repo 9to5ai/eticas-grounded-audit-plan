@@ -14,7 +14,7 @@ import type {
   TaxonomyGap,
 } from "@/types/audit";
 
-export const MODEL = "google/gemini-3.6-flash";
+export const MODEL = "gemini-2.5-flash-lite";
 
 const BASE_SYSTEM = `You are assisting a professional AI auditor with AUDIT PLANNING.
 
@@ -186,7 +186,6 @@ export async function generateAuditPlan(
   const stageA = await callModelJson<StageA>({
     apiKey,
     model: MODEL,
-    schemaName: "system_analysis",
     schema: stageASchema,
     system: `${BASE_SYSTEM}
 
@@ -237,7 +236,6 @@ ${systemDescription}
   const stageB = await callModelJson<StageB>({
     apiKey,
     model: MODEL,
-    schemaName: "audit_plan",
     schema: stageBSchema,
     system: `${BASE_SYSTEM}
 

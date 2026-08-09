@@ -17,7 +17,7 @@ An auditor describes an AI system in plain English and gets back a taxonomy-grou
 - **Stage A — Understand & match**: system description + compact taxonomy catalogue (id, label, definition, category, scope) → system profile (purpose, users, affected parties, capabilities, data types/sources, outputs, automated decisions/actions, external tools, human oversight, deployment context, uncertainties; unknowns as null/empty) + 5–15 selected taxonomy IDs with relevance text and confidence, ranked critical/high/moderate.
 - **Server-side validation**: every returned `taxonomy_id` must exist in the loaded index; unknown IDs are dropped, not repaired by prompting. Names, definitions and framework mappings are re-hydrated from the YAML — never from model output.
 - **Stage B — Build plan**: validated concepts + profile → overview summary, audit criteria per risk (testable, outcome-oriented, technology-neutral), concrete evidence requests per criterion, and a high-threshold second pass for taxonomy gaps.
-- Model: Lovable AI (`google/gemini-3.6-flash`), structured output, server-side key only. Errors (429 rate limit, 402 credits) surfaced in the UI.
+- Model: Google Gemini API (`gemini-2.5-flash-lite`), structured output, server-side key only. Gemini rate-limit and key errors are surfaced in the UI.
 
 ## Provenance
 
