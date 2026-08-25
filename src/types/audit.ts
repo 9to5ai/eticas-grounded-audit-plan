@@ -1,8 +1,4 @@
-export type ContentSource =
-  | "ETICAS"
-  | "AI_DERIVED_FROM_ETICAS"
-  | "AI_GENERATED_GAP"
-  | "USER";
+export type ContentSource = "ETICAS" | "AI_DERIVED_FROM_ETICAS" | "AI_GENERATED_GAP" | "USER";
 
 export type FrameworkMapping = {
   framework: string;
@@ -56,6 +52,10 @@ export type AuditCriterion = {
   text: string;
   source: ContentSource;
   evidenceRequests: EvidenceRequest[];
+  testType?: "design" | "operating" | "both";
+  pipelineStages?: (
+    "intake" | "preprocessing" | "inference" | "postprocessing" | "human-review" | "decision"
+  )[];
 };
 
 export type RelevanceRank = "critical" | "high" | "moderate";
@@ -73,6 +73,13 @@ export type AuditRisk = {
   frameworkMappings: FrameworkMapping[];
   status: "accepted" | "edited" | "removed";
   source: ContentSource;
+  // Auditor-supplied working-paper fields.
+  scope?: string;
+  materiality?: "high" | "medium" | "low";
+  samplingNotes?: string;
+  testOfDesign?: boolean;
+  testOfOperatingEffectiveness?: boolean;
+  annexIvCoverage?: string[];
 };
 
 export type TaxonomyGap = {
@@ -101,5 +108,6 @@ export type AuditPlan = {
     generatedAt: string;
     model: string;
     droppedTaxonomyIds?: string[];
+    jurisdiction?: string;
   };
 };

@@ -1,4 +1,7 @@
+import type { z } from "zod";
+
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_TIMEOUT_MS = 25_000;
 
 export class GeminiError extends Error {
   status: number;
@@ -27,17 +30,17 @@ function toGeminiResponseSchema(value: unknown): unknown {
     if (key === "additionalProperties") continue;
 
     if (key === "type" && typeof child === "string") {
-      converted.type = child.toUpperCase();
+      converted["type"] = child.toUpperCase();
       continue;
     }
 
     if (key === "type" && Array.isArray(child)) {
       const nonNullTypes = child.filter((type) => type !== "null");
       if (nonNullTypes.length === 1 && typeof nonNullTypes[0] === "string") {
-        converted.type = nonNullTypes[0].toUpperCase();
-        if (child.includes("null")) converted.nullable = true;
+        converted["type"] = nonNullTypes[0].toUpperCase();
+        if (child.includes("null")) converted["nullable"] = true;
       } else {
-        converted.anyOf = nonNullTypes.map((type) => ({
+        converted["anyOf"] = nonNullTypes.map((type) => ({
           type: typeof type === "string" ? type.toUpperCase() : type,
         }));
       }
@@ -45,7 +48,7 @@ function toGeminiResponseSchema(value: unknown): unknown {
     }
 
     if (key === "properties" && isRecord(child)) {
-      converted.properties = Object.fromEntries(
+      converted["properties"] = Object.fromEntries(
         Object.entries(child).map(([name, schema]) => [name, toGeminiResponseSchema(schema)]),
       );
       continue;
@@ -83,10 +86,15 @@ export async function callModelJson<T>(opts: {
   system: string;
   user: string;
   schema: JsonSchema;
+  zodSchema?: z.ZodType<T>;
+  timeoutMs?: number;
+  requestId?: string;
 }): Promise<T> {
-  const res = await fetch(
-    GEMINI_API_URL + "/" + encodeURIComponent(opts.model) + ":generateContent",
-    {
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  let res: Response;
+  try {
+    res = await fetch(GEMINI_API_URL + "/" + encodeURIComponent(opts.model) + ":generateContent", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -100,8 +108,14 @@ export async function callModelJson<T>(opts: {
           responseSchema: toGeminiResponseSchema(opts.schema),
         },
       }),
-    },
-  );
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new GeminiError(504, "Gemini request timed out. Please retry.");
+    }
+    throw err;
+  }
 
   const rawBody = await res.text();
   let json: GeminiResponse = {};
@@ -112,7 +126,12 @@ export async function callModelJson<T>(opts: {
   }
 
   if (!res.ok) {
-    const message = json.error?.message ?? rawBody;
+    // Log the real upstream message server-side; never reflect it to the client.
+    console.error("gemini upstream error", {
+      requestId: opts.requestId,
+      status: res.status,
+      upstream: json.error?.message ?? rawBody.slice(0, 400),
+    });
     if (res.status === 429) {
       throw new GeminiError(429, "Gemini rate limit reached. Please retry in a moment.");
     }
@@ -122,10 +141,7 @@ export async function callModelJson<T>(opts: {
         "Gemini rejected the API key. Check GEMINI_API_KEY and try again.",
       );
     }
-    throw new GeminiError(
-      res.status,
-      "Gemini request failed (" + res.status + "): " + message.slice(0, 400),
-    );
+    throw new GeminiError(res.status, "Gemini request failed. Please retry.");
   }
 
   const content = json.candidates
@@ -143,8 +159,9 @@ export async function callModelJson<T>(opts: {
     );
   }
 
+  let parsed: unknown;
   try {
-    return JSON.parse(content) as T;
+    parsed = JSON.parse(content);
   } catch {
     const normalized = content
       .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
@@ -152,8 +169,23 @@ export async function callModelJson<T>(opts: {
     const start = normalized.indexOf("{");
     const end = normalized.lastIndexOf("}");
     if (start >= 0 && end > start) {
-      return JSON.parse(normalized.slice(start, end + 1)) as T;
+      parsed = JSON.parse(normalized.slice(start, end + 1));
+    } else {
+      throw new GeminiError(502, "Gemini returned malformed JSON output.");
     }
-    throw new GeminiError(502, "Gemini returned malformed JSON output.");
   }
+
+  if (opts.zodSchema) {
+    const result = opts.zodSchema.safeParse(parsed);
+    if (!result.success) {
+      console.error("gemini output failed schema validation", {
+        requestId: opts.requestId,
+        issues: result.error.issues,
+      });
+      throw new GeminiError(502, "Gemini output did not match the expected schema.");
+    }
+    return result.data;
+  }
+
+  return parsed as T;
 }

@@ -17,10 +17,7 @@ export function EvidenceList({
   const add = () => {
     const text = draft.trim();
     if (!text) return;
-    onChange([
-      ...items,
-      { id: `ev-user-${Date.now()}-${items.length}`, text, source: "USER" },
-    ]);
+    onChange([...items, { id: `ev-user-${Date.now()}-${items.length}`, text, source: "USER" }]);
     setDraft("");
   };
 

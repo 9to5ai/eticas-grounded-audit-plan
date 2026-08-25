@@ -16,6 +16,9 @@ dist-ssr
 .nitro
 *.local
 
+# Bun is the package manager; ignore npm's lockfile if npm was run by accident.
+package-lock.json
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

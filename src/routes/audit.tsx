@@ -1,12 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Download, FileJson } from "lucide-react";
+import { ArrowLeft, Download, FileJson, Redo2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RiskCard } from "@/components/RiskCard";
 import { TaxonomyGapCard } from "@/components/TaxonomyGapCard";
 import { SourceBadge } from "@/components/SourceBadge";
-import { getPlan, setPlan } from "@/lib/plan-store";
+import { SystemProfileCard } from "@/components/SystemProfileCard";
+import { DroppedIdsBanner } from "@/components/DroppedIdsBanner";
+import { AnnexIVView } from "@/components/AnnexIVView";
+import { AutosaveIndicator } from "@/components/AutosaveIndicator";
+import { JurisdictionBanner } from "@/components/JurisdictionBanner";
+import { canRedo, canUndo, getPlan, pushUndo, redo, setPlan, undo } from "@/lib/plan-store";
 import { downloadFile, planToMarkdown } from "@/lib/export/markdown";
+import { planToAnnexIV } from "@/lib/export/annex-iv";
+import { inferConformityRoute } from "@/lib/regulatory/conformity-route";
 import type { AuditPlan } from "@/types/audit";
 
 export const Route = createFileRoute("/audit")({
@@ -41,9 +48,30 @@ function AuditPage() {
   }, []);
 
   const update = (next: AuditPlan) => {
-    setLocalPlan(next);
+    setLocalPlan((prev) => {
+      if (prev) pushUndo(prev);
+      return next;
+    });
     setPlan(next);
   };
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const isMod = e.metaKey || e.ctrlKey;
+      if (!isMod) return;
+      if (e.key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        const restored = undo();
+        if (restored) setLocalPlan(restored);
+      } else if ((e.key === "z" && e.shiftKey) || e.key === "y") {
+        e.preventDefault();
+        const restored = redo();
+        if (restored) setLocalPlan(restored);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!hydrated) return null;
 
@@ -70,6 +98,21 @@ function AuditPage() {
     0,
   );
 
+  // Build an inverted index from Annex IV section id -> risk names that cover it.
+  const coverageBySection: Record<string, string[]> = {};
+  for (const r of activeRisks) {
+    for (const sec of r.annexIvCoverage ?? []) {
+      (coverageBySection[sec] ??= []).push(r.riskName);
+    }
+  }
+
+  const jurisdiction = plan.metadata.jurisdiction;
+  // Show Annex IV for jurisdictions where the EU AI Act is in scope (EU, global,
+  // other / unspecified). Suppress only for clearly non-EU regimes (UK, US).
+  const NON_EU_JURISDICTIONS = new Set(["uk", "us"]);
+  const showAnnexIV = !jurisdiction || !NON_EU_JURISDICTIONS.has(jurisdiction);
+  const conformityInference = inferConformityRoute(plan.systemProfile);
+
   return (
     <main className="mx-auto w-full max-w-4xl px-6 py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -79,7 +122,32 @@ function AuditPage() {
         >
           <ArrowLeft className="size-3.5" /> New audit
         </Link>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!canUndo()}
+            onClick={() => {
+              const restored = undo();
+              if (restored) setLocalPlan(restored);
+            }}
+            aria-label="Undo last edit"
+          >
+            <Undo2 className="size-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!canRedo()}
+            onClick={() => {
+              const restored = redo();
+              if (restored) setLocalPlan(restored);
+            }}
+            aria-label="Redo edit"
+          >
+            <Redo2 className="size-3.5" />
+          </Button>
+          <AutosaveIndicator />
           <Button
             size="sm"
             onClick={() =>
@@ -87,6 +155,19 @@ function AuditPage() {
             }
           >
             <Download className="size-3.5" /> Export Markdown
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              downloadFile(
+                "audit-plan-annex-iv.md",
+                planToAnnexIV(plan),
+                "text/markdown;charset=utf-8",
+              )
+            }
+          >
+            Annex IV
           </Button>
           <Button
             size="sm"
@@ -113,6 +194,25 @@ function AuditPage() {
           {new Date(plan.metadata.generatedAt).toLocaleString()}
         </p>
       </header>
+
+      {plan.metadata.droppedTaxonomyIds?.length ? (
+        <DroppedIdsBanner
+          droppedIds={plan.metadata.droppedTaxonomyIds}
+          {...(plan.metadata.taxonomyVersion
+            ? { taxonomyVersion: plan.metadata.taxonomyVersion }
+            : {})}
+        />
+      ) : null}
+
+      <JurisdictionBanner
+        jurisdiction={jurisdiction}
+        conformityRoute={conformityInference.route}
+      />
+
+      <SystemProfileCard
+        profile={plan.systemProfile}
+        onChange={(profile) => update({ ...plan, systemProfile: profile })}
+      />
 
       <section className="mt-8 rounded-sm border border-border bg-card p-5">
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -174,6 +274,28 @@ function AuditPage() {
           </div>
         </section>
       ) : null}
+
+      {showAnnexIV ? (
+        <AnnexIVView coverageBySection={coverageBySection} />
+      ) : (
+        <aside className="mt-12 rounded-sm border border-border bg-muted/40 px-5 py-4 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">EU AI Act Annex IV not the primary framework here.</p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Annex IV is the EU AI Act's technical-documentation structure. This plan was
+            generated under your selected jurisdiction's framing
+            ({jurisdiction === "uk" ? "UK" : jurisdiction === "us" ? "US" : "non-EU"}).
+            Generate a new plan with
+            <span className="mx-1 inline-block rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">
+              EU
+            </span>
+            or
+            <span className="mx-1 inline-block rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[11px]">
+              Global
+            </span>
+            selected to see Annex IV coverage.
+          </p>
+        </aside>
+      )}
 
       <footer className="mt-16 border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground">
         Content labelled ETICAS is retrieved from the Eticas AI Risk Taxonomy. Relevance

@@ -2,34 +2,14 @@ import taxonomyRaw from "@/data/eticas/taxonomy.json";
 import mappingsRaw from "@/data/eticas/mappings.json";
 import configRaw from "@/data/eticas/config.json";
 import type { FrameworkMapping, TaxonomyConcept } from "@/types/audit";
+import {
+  type FrameworkInfo,
+  type RawConcept,
+  type RawMapping,
+  validateTaxonomyBundle,
+} from "./taxonomy.zod";
 
-type RawMapping = {
-  framework: string;
-  target_id?: string;
-  target_label?: string;
-  target_url?: string;
-  relation?: string;
-  citation?: string;
-};
-
-type RawConcept = {
-  id: string;
-  type: string;
-  label: string;
-  alt_labels?: string[];
-  definition?: string;
-  broader?: string;
-  scope?: string;
-  lifecycle_stages?: string[];
-  maturity?: string;
-  perspective?: string;
-  mappings?: RawMapping[];
-};
-
-type FrameworkInfo = { type?: string; name?: string; url?: string };
-
-const frameworks =
-  (mappingsRaw as { frameworks?: Record<string, FrameworkInfo> }).frameworks ?? {};
+const frameworks = (mappingsRaw as { frameworks?: Record<string, FrameworkInfo> }).frameworks ?? {};
 
 export const taxonomyConfig = configRaw as {
   version?: string;
@@ -37,6 +17,30 @@ export const taxonomyConfig = configRaw as {
   namespace?: string;
   publisher?: string;
 };
+
+// Runtime integrity check at module load. The check is intentionally strict:
+// a malformed vendored dataset is treated as a deployment error, not a
+// runtime surprise.
+const validation = validateTaxonomyBundle({
+  config: configRaw,
+  mappings: mappingsRaw,
+  taxonomy: taxonomyRaw,
+});
+
+export const taxonomyLoaded: boolean = validation.ok;
+export const taxonomyLoadErrors: readonly { path: string; message: string }[] = validation.ok
+  ? []
+  : validation.issues;
+
+if (!validation.ok) {
+  // Surface a single consolidated error so log drain can capture it.
+  // We deliberately do NOT throw: the API can still respond with 503, and
+  // the dev server keeps running so the developer can see the issues.
+  console.error(
+    "[eticas taxonomy] integrity check failed:",
+    JSON.stringify(validation.issues, null, 2),
+  );
+}
 
 function normalizeMapping(m: RawMapping): FrameworkMapping {
   const info = frameworks[m.framework];
@@ -68,9 +72,11 @@ function normalizeConcept(c: RawConcept): TaxonomyConcept {
   };
 }
 
-export const concepts: TaxonomyConcept[] = (
-  (taxonomyRaw as { concepts: RawConcept[] }).concepts ?? []
-).map(normalizeConcept);
+const rawConcepts: RawConcept[] = validation.ok
+  ? ((taxonomyRaw as { concepts: RawConcept[] }).concepts ?? [])
+  : [];
+
+export const concepts: TaxonomyConcept[] = rawConcepts.map(normalizeConcept);
 
 const index = new Map<string, TaxonomyConcept>(concepts.map((c) => [c.id, c]));
 

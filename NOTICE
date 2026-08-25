@@ -1,0 +1,24 @@
+Audit Workbench
+Copyright 2026 The Audit Workbench contributors
+Licensed under the MIT License (see LICENSE).
+
+This product includes the Eticas AI Risk Taxonomy v3.0.0
+© Eticas Research and Consulting
+Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Source: https://github.com/Eticas-AI/ai-risk-taxonomy-public
+
+Citation:
+  Galdon Clavell, G., Accuosto, P., & Gohar, U. (2026). The Eticas AI Risk
+  Taxonomy: Open Infrastructure for Operationalizing AI Audits.
+  arXiv:2607.02201 [cs.CY].
+
+In accordance with the CC BY 4.0 terms (section 3(b)), changes made to the
+taxonomy in this repository are documented below:
+
+  - 2026-08-24 — Initial vendor of v3.0.0 YAML → JSON normalisation under
+    src/data/eticas/ (taxonomy.json, mappings.json, config.json). No semantic
+    changes to concept definitions, mappings, or framework metadata.
+
+If you redistribute this software, preserve this NOTICE file in accordance
+with CC BY 4.0 section 4(b) (indicating the Licensed Material is licensed
+under CC BY 4.0).

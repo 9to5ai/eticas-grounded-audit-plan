@@ -2,9 +2,11 @@ import { useState } from "react";
 import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/SourceBadge";
+import { SourceBadgeGlossary } from "@/components/SourceBadgeGlossary";
 import { EditableText } from "@/components/EditableText";
 import { EvidenceList } from "@/components/EvidenceList";
 import { FrameworkMappings } from "@/components/FrameworkMappings";
+import { WorkingPaperNotes } from "@/components/WorkingPaperNotes";
 import { cn } from "@/lib/utils";
 import type { AuditRisk } from "@/types/audit";
 
@@ -30,11 +32,7 @@ export function RiskCard({
     return (
       <div className="flex items-center justify-between rounded-sm border border-dashed border-border bg-muted/40 px-4 py-3">
         <span className="text-sm text-muted-foreground line-through">{risk.riskName}</span>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => onChange({ ...risk, status: "accepted" })}
-        >
+        <Button size="sm" variant="ghost" onClick={() => onChange({ ...risk, status: "accepted" })}>
           <RotateCcw className="size-3.5" /> Restore
         </Button>
       </div>
@@ -55,7 +53,7 @@ export function RiskCard({
         >
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-serif text-lg leading-tight font-semibold">{risk.riskName}</h3>
-            <SourceBadge source="ETICAS" />
+            <SourceBadgeGlossary source="ETICAS" />
             <span
               className={cn(
                 "rounded-sm border px-1.5 py-0.5 font-mono text-[10px] tracking-wide uppercase",
@@ -64,13 +62,28 @@ export function RiskCard({
             >
               {risk.rank} relevance
             </span>
-            {risk.status === "edited" ? <SourceBadge source="USER" /> : null}
+            {risk.status === "edited" ? <SourceBadgeGlossary source="USER" /> : null}
           </div>
           <p className="mt-1 font-mono text-[11px] text-muted-foreground">
             {risk.taxonomyId}
             {risk.taxonomyCategory ? ` · ${risk.taxonomyCategory}` : ""} · confidence:{" "}
             {risk.relevanceConfidence}
           </p>
+          {risk.lifecycleStages?.length ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <span className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+                lifecycle:
+              </span>
+              {risk.lifecycleStages.map((stage) => (
+                <span
+                  key={stage}
+                  className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                >
+                  {stage}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </button>
         <div className="flex items-center gap-1">
           <button
@@ -96,9 +109,7 @@ export function RiskCard({
         <div className="space-y-6 px-4 py-4">
           <section>
             <SectionLabel>Eticas definition</SectionLabel>
-            <p className="text-sm leading-relaxed text-foreground/90">
-              {risk.taxonomyDefinition}
-            </p>
+            <p className="text-sm leading-relaxed text-foreground/90">{risk.taxonomyDefinition}</p>
           </section>
 
           <section>
@@ -129,6 +140,21 @@ export function RiskCard({
                   })
                 }
               />
+              {criterion.pipelineStages?.length ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  <span className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+                    pipeline:
+                  </span>
+                  {criterion.pipelineStages.map((stage) => (
+                    <span
+                      key={stage}
+                      className="rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                    >
+                      {stage}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <div className="mt-4">
                 <SectionLabel badge="AI_DERIVED_FROM_ETICAS">Evidence to request</SectionLabel>
                 <EvidenceList
@@ -151,6 +177,8 @@ export function RiskCard({
             <SectionLabel>Framework mappings</SectionLabel>
             <FrameworkMappings mappings={risk.frameworkMappings} />
           </section>
+
+          <WorkingPaperNotes risk={risk} onChange={onChange} />
         </div>
       ) : null}
     </article>
@@ -169,7 +197,7 @@ function SectionLabel({
       <h4 className="font-mono text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
         {children}
       </h4>
-      <SourceBadge source={badge} />
+      <SourceBadgeGlossary source={badge} />
     </div>
   );
 }

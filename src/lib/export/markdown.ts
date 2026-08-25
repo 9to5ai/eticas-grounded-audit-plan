@@ -23,6 +23,21 @@ export function planToMarkdown(plan: AuditPlan): string {
   lines.push(plan.systemDescription);
   lines.push("");
 
+  if (plan.metadata.droppedTaxonomyIds?.length) {
+    lines.push("## Note on dropped taxonomy ids");
+    lines.push("");
+    lines.push(
+      `The model selected ${plan.metadata.droppedTaxonomyIds.length} concept${
+        plan.metadata.droppedTaxonomyIds.length === 1 ? "" : "s"
+      } not present in the ${plan.metadata.taxonomyTitle ?? "Eticas Taxonomy"}${
+        plan.metadata.taxonomyVersion ? ` v${plan.metadata.taxonomyVersion}` : ""
+      }. Excluded ids:`,
+    );
+    lines.push("");
+    for (const id of plan.metadata.droppedTaxonomyIds) lines.push(`- \`${id}\``);
+    lines.push("");
+  }
+
   lines.push("## Audit overview");
   lines.push("");
   lines.push("_AI GENERATED_");
@@ -41,7 +56,9 @@ export function planToMarkdown(plan: AuditPlan): string {
     lines.push("");
     lines.push(`**Eticas definition (ETICAS):** ${risk.taxonomyDefinition}`);
     lines.push("");
-    lines.push(`**Why this appears relevant (AI GENERATED — DERIVED FROM ETICAS):** ${risk.relevance}`);
+    lines.push(
+      `**Why this appears relevant (AI GENERATED — DERIVED FROM ETICAS):** ${risk.relevance}`,
+    );
     lines.push("");
     risk.criteria.forEach((c, i) => {
       lines.push(`**Audit criterion ${i + 1} (AI GENERATED — DERIVED FROM ETICAS):** ${c.text}`);
