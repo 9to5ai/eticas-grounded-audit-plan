@@ -12,7 +12,6 @@ export const JURISDICTIONS = [
   { value: "uk", label: "UK" },
   { value: "us", label: "US (NIST AI RMF)" },
   { value: "global", label: "Global / Multi-jurisdiction" },
-  { value: "other", label: "Other" },
 ] as const;
 
 export type Jurisdiction = (typeof JURISDICTIONS)[number]["value"];
@@ -23,8 +22,6 @@ const FRAMING: Record<Jurisdiction, string> = {
   us: "Primary jurisdiction: United States. The NIST AI Risk Management Framework (AI RMF 1.0) and the Generative AI Profile (NIST AI 600-1) are the canonical voluntary frameworks. Sectoral regulators (FTC, HHS, CFPB) may impose additional obligations. State-level laws (e.g., Colorado SB 24-205, NYC LL 144) may apply to specific use cases.",
   global:
     "Multi-jurisdiction deployment. Surface conflicts between frameworks explicitly in the relevance explanations. Highlight EU AI Act high-risk triggers first, then NIST AI RMF, then ISO/IEC 42001.",
-  other:
-    "Jurisdiction not specified. Apply the most restrictive common framework (EU AI Act + NIST AI RMF) when classifying and prioritising risks.",
 };
 
 /**

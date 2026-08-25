@@ -25,11 +25,6 @@ const JURISDICTION_COPY: Record<string, { title: string; framing: string }> = {
     framing:
       "Conflicts between frameworks will be surfaced explicitly in the relevance explanations. EU AI Act high-risk triggers take precedence, followed by NIST AI RMF, then ISO/IEC 42001.",
   },
-  other: {
-    title: "Unspecified",
-    framing:
-      "Most restrictive common framework applied: EU AI Act + NIST AI RMF + ISO/IEC 42001.",
-  },
 };
 
 /**

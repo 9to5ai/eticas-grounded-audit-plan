@@ -8,7 +8,6 @@ import { SourceBadge } from "@/components/SourceBadge";
 import { SystemProfileCard } from "@/components/SystemProfileCard";
 import { DroppedIdsBanner } from "@/components/DroppedIdsBanner";
 import { AnnexIVView } from "@/components/AnnexIVView";
-import { AutosaveIndicator } from "@/components/AutosaveIndicator";
 import { JurisdictionBanner } from "@/components/JurisdictionBanner";
 import { canRedo, canUndo, getPlan, pushUndo, redo, setPlan, undo } from "@/lib/plan-store";
 import { downloadFile, planToMarkdown } from "@/lib/export/markdown";
@@ -147,7 +146,6 @@ function AuditPage() {
           >
             <Redo2 className="size-3.5" />
           </Button>
-          <AutosaveIndicator />
           <Button
             size="sm"
             onClick={() =>

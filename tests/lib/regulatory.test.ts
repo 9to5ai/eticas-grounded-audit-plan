@@ -40,8 +40,8 @@ describe("getJurisdictionFraming", () => {
     expect(getJurisdictionFraming(undefined)).toBeNull();
   });
 
-  it("exposes 5 jurisdictions", () => {
-    expect(JURISDICTIONS).toHaveLength(5);
+  it("exposes 4 jurisdictions", () => {
+    expect(JURISDICTIONS).toHaveLength(4);
   });
 });
 
